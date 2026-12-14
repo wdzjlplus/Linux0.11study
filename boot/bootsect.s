@@ -121,6 +121,9 @@ ok_load_setup:
 ! ok, we've written the message, now
 ! we want to load the system (at 0x10000)
 
+/*************************************************************************************
+ * * 继续从磁盘上读内核代码，最后跳转到SETUP.S上执行后续逻辑 （JMPI    0,SETUPSEG）* *
+ *************************************************************************************/
 	mov	ax,#SYSSEG
 	mov	es,ax		! segment of 0x010000
 	call	read_it
