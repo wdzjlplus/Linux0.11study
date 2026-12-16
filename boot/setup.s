@@ -14,6 +14,13 @@
 
 ! NOTE! These had better be the same as in bootsect.s!
 
+/******************************
+ *    1.读取硬件参数       *
+ *    2. 将系统文件拷贝到0X00000 *
+ *    3.加载GDT和IDT       *
+ *    4.重编程中断芯片*      *
+ ******************************/
+
 INITSEG  = 0x9000	! we move boot here - out of the way
 SYSSEG   = 0x1000	! system loaded at 0x10000 (65536).
 SETUPSEG = 0x9020	! this is the current segment
@@ -30,6 +37,9 @@ begbss:
 entry start
 start:
 
+/***********************************************************************************************************
+ * * 1. 利用BIOS的中断去读取硬件参数，并保存在原来BOOTSECT.S的代码上（空间复用因为BOOTSECT.S的代码没用了） *
+ ***********************************************************************************************************/
 ! ok, the read went well so we get current cursor position and save it for
 ! posterity.
 
@@ -81,7 +91,7 @@ start:
 	lds	si,[4*0x46]
 	mov	ax,#INITSEG
 	mov	es,ax
-	mov	di,#0x0090
+	mov	d    i,#0x0090
 	mov	cx,#0x10
 	rep
 	movsb
@@ -104,10 +114,17 @@ no_disk1:
 	stosb
 is_disk1:
 
+/**************************************************************************
+ * 准备切换到保护模式，BIOS的中断已经不需要了，所以暂时关闭中断，防止异常 *
+ **************************************************************************/
 ! now we want to move to protected mode ...
 
 	cli			! no interrupts allowed !
 
+/**********************************************************************************************
+ *  2. 之前系统放在 0X10000下，现在给他拷贝到0X00000上，执行后系统的内存位置：0X00000–0X7FFFF    *
+ * （0X00000---[0X10000-系统位置-0X8FFFF]---） -> （[0X00000-系统位置-0X7FFFF]---0X8FFFF---） *
+ **********************************************************************************************/
 ! first we move the system to it's rightful place
 
 	mov	ax,#0x0000
@@ -127,12 +144,18 @@ do_move:
 
 ! then we load the segment descriptors
 
+/******************************************************
+ * 3. 加载中断描述符表IDT和全局描述符表GDT，后面再解释用处 *
+ ******************************************************/
 end_move:
 	mov	ax,#SETUPSEG	! right, forgot this at first. didn't work :-)
 	mov	ds,ax
 	lidt	idt_48		! load idt with 0,0
 	lgdt	gdt_48		! load gdt with whatever appropriate
 
+/**********************************************************
+ * 打开A20地址线，意味着操控32根地址总线，寻址范围为0~4GB *
+ **********************************************************/
 ! that was painless, now we enable A20
 
 	call	empty_8042
@@ -150,7 +173,10 @@ end_move:
 ! rectify it afterwards. Thus the bios puts interrupts at 0x08-0x0f,
 ! which is used for the internal hardware interrupts as well. We just
 ! have to reprogram the 8259's, and it isn't fun.
-
+/*********************************************************************************
+ *      4.         对中断芯片8259A进行重新编程，为什么要重映射？                 *
+ * * 因为实模式 BIOS 把 IRQ0–7 放在 0X08–0X0F，这会和保护模式 CPU 异常向量冲突。 *
+ *********************************************************************************/
 	mov	al,#0x11		! initialization sequence
 	out	#0x20,al		! send it to 8259A-1
 	.word	0x00eb,0x00eb		! jmp $+2, jmp $+2
@@ -188,6 +214,10 @@ end_move:
 ! we let the gnu-compiled 32-bit programs do that. We just jump to
 ! absolute address 0x00000, in 32-bit protected mode.
 
+/***************************************************************************************
+ * CR0 的 PE 位 置 1，进入保护模式，根据段选择子的内容跳转到HEAD.S（0X00000）去执行代码 *
+ *                          保护模式的寻址规则放在附件中讲解                           *
+ ***************************************************************************************/
 	mov	ax,#0x0001	! protected mode (PE) bit
 	lmsw	ax		! This is it!
 	jmpi	0,8		! jmp offset 0 of segment 8 (cs)

@@ -11,6 +11,25 @@
  * the page directory will exist. The startup code will be overwritten by
  * the page directory.
  */
+
+/************************************************************************************
+ *                   * * 0X00000的内存位置执行代码，STARTUP_32：                    *
+ *  1. 0X10 赋值给DS,ES,FS,GS,对应GDT的第三项（下标2）系统数据段 映射到0X0000的位置* * *
+    2. lss _stack_start,%esp 命令把 _stack_start 对应 sched.c 中：
+		long user_stack [ PAGE_SIZE>>2 ] ;
+		struct {
+			long * a;
+			short b;
+		} stack_start = { & user_stack [PAGE_SIZE>>2] , 0x10 };
+	把 ss的值设置为0x10 和前面的段寄存器一样都是映射0X0000，esp 指向user_stack数组的末尾，
+	代表接下来执行的代码栈空间为PAGE_SIZE>>2（4KB）
+	注：head.s的代码和系统的C语言的代码一起编译的，所以能找到user_stack
+    3. 设置idt和gdt，刷新段寄存器和esp寄存器
+	4. 检查是否打开A20地址线，没打开就是异常情况，不会开机的
+	5. 检查是否有数学协处理器
+	6. 压栈main函数地址，main函数参数和L6兜底程序，main函数退出后执行死循环
+	7. 设置页目录和页表
+ ************************************************************************************/
 .text
 .globl _idt,_gdt,_pg_dir,_tmp_floppy_area
 _pg_dir:
@@ -131,6 +150,10 @@ pg3:
  */
 _tmp_floppy_area:
 	.fill 1024,1,0
+	
+ /***********************************************************************************
+	执行完setup_paging后正式进入main函数
+ ************************************************************************************/
 
 after_page_tables:
 	pushl $0		# These are the parameters to main :-)
@@ -194,6 +217,11 @@ ignore_int:
  * some kind of marker at them (search for "16Mb"), but I
  * won't guarantee that's all :-( )
  */
+
+/************************************************************************************
+ * 设置页目录和页表，位置位于0X00000，一个页目录，四个页表，目的是映射16MB物理内存  *
+ * 因为0.11内核最大支持的物理内存就是16MB，这样以来内核就有访问16MB物理内存的能力了 *
+ ************************************************************************************/
 .align 2
 setup_paging:
 	movl $1024*5,%ecx		/* 5 pages - pg_dir+4 page tables */
