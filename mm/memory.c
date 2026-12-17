@@ -401,8 +401,11 @@ void mem_init(long start_mem, long end_mem)
 	int i;
 
 	HIGH_MEMORY = end_mem;
+	//PAGING_PAGES (15*1024*1024)>>12 说明mem_map 1个元素代表4KB的内存空间
+	//除了内核的1MB，其余全部设置为USED状态
 	for (i=0 ; i<PAGING_PAGES ; i++)
 		mem_map[i] = USED;
+	//主内存设置为未使用状态；start_mem为主内存起始地址
 	i = MAP_NR(start_mem);
 	end_mem -= start_mem;
 	end_mem >>= 12;

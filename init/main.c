@@ -55,7 +55,7 @@ extern long startup_time;
 /*
  * This is set up by the setup-routine at boot-time
  */
-#define EXT_MEM_K (*(unsigned short *)0x90002)
+#define EXT_MEM_K (*(unsigned short *)0x90002) //之前放置的一些参数的位置
 #define DRIVE_INFO (*(struct drive_info *)0x90080)
 #define ORIG_ROOT_DEV (*(unsigned short *)0x901FC)
 
@@ -73,6 +73,9 @@ inb_p(0x71); \
 
 #define BCD_TO_BIN(val) ((val)=((val)&15) + ((val)>>4)*10)
 
+/************************************
+ * 通过CMOS芯片计算计算器启动时间 *
+ ************************************/
 static void time_init(void)
 {
 	struct tm time;
@@ -109,6 +112,8 @@ void main(void)		/* This really IS void, no error here. */
  */
  	ROOT_DEV = ORIG_ROOT_DEV;
  	drive_info = DRIVE_INFO;
+
+	//初始化内存区，物理内存的大小关系着系统对于缓冲区内存的大小分配
 	memory_end = (1<<20) + (EXT_MEM_K<<10);
 	memory_end &= 0xfffff000;
 	if (memory_end > 16*1024*1024)
@@ -120,19 +125,30 @@ void main(void)		/* This really IS void, no error here. */
 	else
 		buffer_memory_end = 1*1024*1024;
 	main_memory_start = buffer_memory_end;
+	//是否启用虚拟盘，是则划分一部分主内存空间给虚拟盘
 #ifdef RAMDISK
 	main_memory_start += rd_init(main_memory_start, RAMDISK*1024);
 #endif
+	//主内存管理结构初始化 mem_map
 	mem_init(main_memory_start,memory_end);
+	//设置中断描述符表
 	trap_init();
+	//初始化块设备请求项结构
 	blk_dev_init();
 	chr_dev_init();
+	//初始化字符设备，例如串口中断函数，屏幕参数等信息
 	tty_init();
+	//开机时间初始化
 	time_init();
+	//进程0初始化
 	sched_init();
+	//初始化缓冲区管理结构
 	buffer_init(buffer_memory_end);
+	//初始化硬盘
 	hd_init();
+	//初始化软盘
 	floppy_init();
+	//开启中断
 	sti();
 	move_to_user_mode();
 	if (!fork()) {		/* we count on this going ok */

@@ -355,6 +355,8 @@ void buffer_init(long buffer_end)
 		b = (void *) (640*1024);
 	else
 		b = (void *) buffer_end;
+	//缓冲区内存头部用来放buffer_head了，尾部分配真真的缓冲块1024字节，相对而行进行分配，直到不能再分配
+	//然后用一个free_list双向链表进行管理，表示所有的空闲缓冲块
 	while ( (b -= BLOCK_SIZE) >= ((void *) (h+1)) ) {
 		h->b_dev = 0;
 		h->b_dirt = 0;
