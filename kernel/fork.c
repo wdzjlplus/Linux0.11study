@@ -65,6 +65,11 @@ int copy_mem(int nr,struct task_struct * p)
  * information (task[nr]) and sets up the necessary registers. It
  * also copies the data segment in it's entirety.
  */
+// 1. 申请空闲页
+// 2. 拷贝父进程参数
+// 3. 申请页面用于拷贝父进程的页面上的数据
+// 4. 创建自己的ldt和tss挂载在gdt上面
+// 5. 父子进程共享文件技术+1
 int copy_process(int nr,long ebp,long edi,long esi,long gs,long none,
 		long ebx,long ecx,long edx,
 		long fs,long es,long ds,

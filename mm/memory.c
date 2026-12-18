@@ -147,6 +147,7 @@ int free_page_tables(unsigned long from,unsigned long size)
  * 1 Mb-range, so the pages can be shared with the kernel. Thus the
  * special case for nr=xxxx.
  */
+//页表拷贝
 int copy_page_tables(unsigned long from,unsigned long to,long size)
 {
 	unsigned long * from_page_table;
@@ -155,11 +156,16 @@ int copy_page_tables(unsigned long from,unsigned long to,long size)
 	unsigned long * from_dir, * to_dir;
 	unsigned long nr;
 
+	//判断内存是不是4MB的倍数，0x3fffff刚好22个1，因为一个页目录项对应1个页表，一个页表表示1024个页表项，一个页表项表示4KB内存
+	//因为内存实际上可以想象成被页表切好了的，必须对齐
 	if ((from&0x3fffff) || (to&0x3fffff))
 		panic("copy_page_tables called with wrong alignment");
+	//计算页目录项的地址，线性地址>>22位刚好就是页目录项的下标，一项4字节表示所以乘以4就是页目录项的地址，它这里是& 0xffc等价于最后两位直接清零（(from>>22)<<2）
+	//细节是页目录表就在物理内存的0x00000上，所以能这么算
 	from_dir = (unsigned long *) ((from>>20) & 0xffc); /* _pg_dir = 0 */
 	to_dir = (unsigned long *) ((to>>20) & 0xffc);
 	size = ((unsigned) (size+0x3fffff)) >> 22;
+	//然后就是页表拷贝（注意不是真正的子进程开辟内存的数据拷贝，只是开辟了页表的内存而已，可以看作浅拷贝），然后置为只读，这是fork（）写时拷贝的基础
 	for( ; size-->0 ; from_dir++,to_dir++) {
 		if (1 & *to_dir)
 			panic("copy_page_tables: already exist");
@@ -184,6 +190,7 @@ int copy_page_tables(unsigned long from,unsigned long to,long size)
 			}
 		}
 	}
+	// 刷新页变换高速缓冲
 	invalidate();
 	return 0;
 }

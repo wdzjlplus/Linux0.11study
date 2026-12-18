@@ -130,6 +130,8 @@
 #define __NR_setreuid	70
 #define __NR_setregid	71
 
+//实际上是执行 int80系统调用，传入要调用的函数号，然后把输出参数和返回值绑定在eax上面，
+//下面去系统调用入口去找到具体的调用函数
 #define _syscall0(type,name) \
 type name(void) \
 { \

@@ -141,6 +141,7 @@ void schedule(void)
 	switch_to(next);
 }
 
+//把进程设置为可中断等待后，执行调度逻辑
 int sys_pause(void)
 {
 	current->state = TASK_INTERRUPTIBLE;

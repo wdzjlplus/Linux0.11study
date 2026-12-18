@@ -150,9 +150,11 @@ void main(void)		/* This really IS void, no error here. */
 	floppy_init();
 	//开启中断
 	sti();
+	//转到用户态去执行代码
 	move_to_user_mode();
+	//下面是进程0的代码执行逻辑，创建子进程，1号进程
 	if (!fork()) {		/* we count on this going ok */
-		init();
+		init(); //一号进程进入这里，因为0号进程fork返回的是eax的值，绑定的是子进程id也就是1，子进程copy_process把eax设置为0了
 	}
 /*
  *   NOTE!!   For any other task 'pause()' would mean we have to get a

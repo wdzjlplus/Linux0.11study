@@ -77,6 +77,11 @@ reschedule:
 	pushl $ret_from_sys_call
 	jmp _schedule
 .align 2
+//1. 判断输入的系统调用号是否越界
+//2. 压栈一堆寄存器，这是后面调用的函数的参数
+//3. 转为内核态，标志是段寄存器设置为0x10 指向内核数据段
+//4. 调用具体的系统调用，这里是sys_fork
+//5. 调用后返回，继续调用原进程或进程进程调度
 _system_call:
 	cmpl $nr_system_calls-1,%eax
 	ja bad_sys_call
@@ -204,6 +209,10 @@ _sys_execve:
 	addl $4,%esp
 	ret
 
+//1. 找空闲的task_struct链表，没有就返回
+//2. 继续压栈寄存器
+//3. 执行copy_process函数（进程拷贝）
+//4. 弹栈addl $20,%esp（这样可以少写几行代码吧） 等价pop xxx*5，然后返回
 .align 2
 _sys_fork:
 	call _find_empty_process
