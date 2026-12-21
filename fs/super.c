@@ -241,6 +241,7 @@ int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 
 void mount_root(void)
 {
+	//读取根设备超级块，并挂载
 	int i,free;
 	struct super_block * p;
 	struct m_inode * mi;

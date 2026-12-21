@@ -247,8 +247,10 @@ struct m_inode * iget(int dev,int nr)
 
 	if (!dev)
 		panic("iget with dev==0");
+	//预分配一个空闲节点（这个调用延后似乎更好？？？）
 	empty = get_empty_inode();
 	inode = inode_table;
+	//查找是已经分配了inode
 	while (inode < NR_INODE+inode_table) {
 		if (inode->i_dev != dev || inode->i_num != nr) {
 			inode++;
@@ -260,6 +262,7 @@ struct m_inode * iget(int dev,int nr)
 			continue;
 		}
 		inode->i_count++;
+		//如果节点是一个挂载点要读取它的超级块，来获取它的设备信息
 		if (inode->i_mount) {
 			int i;
 
@@ -269,9 +272,11 @@ struct m_inode * iget(int dev,int nr)
 			if (i >= NR_SUPER) {
 				printk("Mounted inode hasn't got sb\n");
 				if (empty)
+					//释放空闲inode节点
 					iput(empty);
 				return inode;
 			}
+			//释放空闲inode节点
 			iput(inode);
 			dev = super_block[i].s_dev;
 			nr = ROOT_INO;
@@ -284,6 +289,7 @@ struct m_inode * iget(int dev,int nr)
 	}
 	if (!empty)
 		return (NULL);
+	//走到这里代表这是一个没有被缓存的inode
 	inode=empty;
 	inode->i_dev = dev;
 	inode->i_num = nr;
@@ -297,11 +303,16 @@ static void read_inode(struct m_inode * inode)
 	struct buffer_head * bh;
 	int block;
 
+	//加锁
 	lock_inode(inode);
+	//获取该inode设备对应的超级块信息
 	if (!(sb=get_super(inode->i_dev)))
 		panic("trying to read inode without dev");
+	//计算该inode的逻辑块号 2 = （引导块，超级块），s_imap_blocks = （inode位图占用的块数量），s_zmap_blocks = （逻辑块位图）
+	//(inode->i_num-1)/INODES_PER_BLOCK ,计算内存indoe(m_inode.i_num)对应的磁盘inode所在的块号
 	block = 2 + sb->s_imap_blocks + sb->s_zmap_blocks +
 		(inode->i_num-1)/INODES_PER_BLOCK;
+	//读取该块的数据，找到磁盘inode并把数据复制给内存inode
 	if (!(bh=bread(inode->i_dev,block)))
 		panic("unable to read i-node block");
 	*(struct d_inode *)inode =
