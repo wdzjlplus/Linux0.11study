@@ -208,12 +208,14 @@ struct buffer_head * getblk(int dev,int block)
 	struct buffer_head * tmp, * bh;
 
 repeat:
+	//先从哈希表中找有没有缓存块
 	if (bh = get_hash_table(dev,block))
 		return bh;
 	tmp = free_list;
 	do {
 		if (tmp->b_count)
 			continue;
+		//尽量找没有被使用过的块BADNESS是一种权重思想，b_dirt比b_lock更糟糕
 		if (!bh || BADNESS(tmp)<BADNESS(bh)) {
 			bh = tmp;
 			if (!BADNESS(tmp))
@@ -221,6 +223,7 @@ repeat:
 		}
 /* and repeat until we find something good */
 	} while ((tmp = tmp->b_next_free) != free_list);
+	//暂时没有空闲块就主动让出时间片来等待
 	if (!bh) {
 		sleep_on(&buffer_wait);
 		goto repeat;
@@ -228,6 +231,7 @@ repeat:
 	wait_on_buffer(bh);
 	if (bh->b_count)
 		goto repeat;
+	//如果缓冲区脏了，缓冲块的数据需要同步到磁盘
 	while (bh->b_dirt) {
 		sync_dev(bh->b_dev);
 		wait_on_buffer(bh);
@@ -243,9 +247,11 @@ repeat:
 	bh->b_count=1;
 	bh->b_dirt=0;
 	bh->b_uptodate=0;
+	//移除哈希表和空闲链表中
 	remove_from_queues(bh);
 	bh->b_dev=dev;
 	bh->b_blocknr=block;
+	//放回空闲链表尾部，挂入哈希表中
 	insert_into_queues(bh);
 	return bh;
 }
@@ -268,11 +274,14 @@ struct buffer_head * bread(int dev,int block)
 {
 	struct buffer_head * bh;
 
+	//获取缓冲块
 	if (!(bh=getblk(dev,block)))
 		panic("bread: getblk returned NULL\n");
 	if (bh->b_uptodate)
 		return bh;
+	//附件有硬盘的读写请求逻辑闭环
 	ll_rw_block(READ,bh);
+	//等待数据从硬件上读取完毕
 	wait_on_buffer(bh);
 	if (bh->b_uptodate)
 		return bh;

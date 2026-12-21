@@ -94,6 +94,7 @@ int sys_setup(void * BIOS)
 	else
 		NR_HD=1;
 #endif
+	//[0]/[5]是物理盘，剩下的是逻辑盘信息
 	for (i=0 ; i<NR_HD ; i++) {
 		hd[i*5].start_sect = 0;
 		hd[i*5].nr_sects = hd_info[i].head*
@@ -134,6 +135,7 @@ int sys_setup(void * BIOS)
 		hd[i*5].nr_sects = 0;
 	}
 	for (drive=0 ; drive<NR_HD ; drive++) {
+		//读取引导块的信息
 		if (!(bh = bread(0x300 + drive*5,0))) {
 			printk("Unable to read partition table of drive %d\n\r",
 				drive);
@@ -145,6 +147,7 @@ int sys_setup(void * BIOS)
 			panic("");
 		}
 		p = 0x1BE + (void *)bh->b_data;
+		//设置引导块的分区信息
 		for (i=1;i<5;i++,p++) {
 			hd[i+5*drive].start_sect = p->start_sect;
 			hd[i+5*drive].nr_sects = p->nr_sects;
@@ -153,7 +156,9 @@ int sys_setup(void * BIOS)
 	}
 	if (NR_HD)
 		printk("Partition table%s ok.\n\r",(NR_HD>1)?"s":"");
+	//格式化虚拟盘
 	rd_load();
+	//加载根文件系统TODO
 	mount_root();
 	return (0);
 }
