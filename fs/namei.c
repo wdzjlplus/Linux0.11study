@@ -245,7 +245,9 @@ static struct m_inode * get_dir(const char * pathname)
 		inode = current->pwd;
 	else
 		return NULL;	/* empty name is bad */
+	//解析到路径的根inode
 	inode->i_count++;
+	//循环解析路径直到找到末尾的路径的inode并返回。/a/b 返回a的inode，pathname为b
 	while (1) {
 		thisname = pathname;
 		if (!S_ISDIR(inode->i_mode) || !permission(inode,MAY_EXEC)) {
@@ -357,7 +359,9 @@ int open_namei(const char * pathname, int flag, int mode,
 		iput(dir);
 		return -EISDIR;
 	}
+	//找到指向文件的目录项
 	bh = find_entry(&dir,basename,namelen,&de);
+	//没找到文件根据flag判断是否符合创建条件
 	if (!bh) {
 		if (!(flag & O_CREAT)) {
 			iput(dir);
@@ -395,6 +399,7 @@ int open_namei(const char * pathname, int flag, int mode,
 	iput(dir);
 	if (flag & O_EXCL)
 		return -EEXIST;
+	//根据设备号和inode编号找到具体的inode
 	if (!(inode=iget(dev,inr)))
 		return -EACCES;
 	if ((S_ISDIR(inode->i_mode) && (flag & O_ACCMODE)) ||

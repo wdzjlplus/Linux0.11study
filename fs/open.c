@@ -135,25 +135,31 @@ int sys_chown(const char * filename,int uid,int gid)
 	return 0;
 }
 
+//打开文件的系统调用
 int sys_open(const char * filename,int flag,int mode)
 {
 	struct m_inode * inode;
 	struct file * f;
 	int i,fd;
 
+	//计算权限
 	mode &= 0777 & ~current->umask;
 	for(fd=0 ; fd<NR_OPEN ; fd++)
 		if (!current->filp[fd])
 			break;
 	if (fd>=NR_OPEN)
 		return -EINVAL;
+	//设置打开标识，记账
 	current->close_on_exec &= ~(1<<fd);
 	f=0+file_table;
+	//寻找空闲file_table节点
 	for (i=0 ; i<NR_FILE ; i++,f++)
 		if (!f->f_count) break;
 	if (i>=NR_FILE)
 		return -EINVAL;
+	//进程filp[fd]指向file_table节点
 	(current->filp[fd]=f)->f_count++;
+	//根据路径解析查找出文件的m_inode
 	if ((i=open_namei(filename,flag,mode,&inode))<0) {
 		current->filp[fd]=NULL;
 		f->f_count=0;

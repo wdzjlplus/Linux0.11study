@@ -188,12 +188,15 @@ void init(void)
 	int pid,i;
 
 	setup((void *) &drive_info);
-	(void) open("/dev/tty0",O_RDWR,0);
-	(void) dup(0);
-	(void) dup(0);
+	(void) open("/dev/tty0",O_RDWR,0); //创建标准输入设备
+	(void) dup(0);					   //创建标准输出设备
+	(void) dup(0);					   //创建标准错误设备
 	printf("%d buffers = %d bytes buffer space\n\r",NR_BUFFERS,
 		NR_BUFFERS*BLOCK_SIZE);
 	printf("Free mem: %d bytes\n\r",memory_end-main_memory_start);
+	//进程1创建进程2，这里把标准输入替换了文件，用于下面的shell脚本执行预先放在/etc/rc的命令
+	//execve("/bin/sh",argv_rc,envp_rc);是程序替换，进程2替换成shell脚本来执行
+	//执行完预设命令会退出后重新创建进程2
 	if (!(pid=fork())) {
 		close(0);
 		if (open("/etc/rc",O_RDONLY,0))
