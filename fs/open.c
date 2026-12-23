@@ -195,6 +195,7 @@ int sys_creat(const char * pathname, int mode)
 	return sys_open(pathname, O_CREAT | O_TRUNC, mode);
 }
 
+//文件关闭的系统调用
 int sys_close(unsigned int fd)
 {	
 	struct file * filp;
@@ -204,11 +205,14 @@ int sys_close(unsigned int fd)
 	current->close_on_exec &= ~(1<<fd);
 	if (!(filp = current->filp[fd]))
 		return -EINVAL;
+	//解除关联关系
 	current->filp[fd] = NULL;
 	if (filp->f_count == 0)
 		panic("Close: file count is 0");
+	//减少文件的引用计数
 	if (--filp->f_count)
 		return (0);
+	//如果文件没有被引用了就释放inode
 	iput(filp->f_inode);
 	return (0);
 }

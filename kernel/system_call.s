@@ -203,8 +203,8 @@ _timer_interrupt:
 
 .align 2
 _sys_execve:
-	lea EIP(%esp),%eax
-	pushl %eax
+	lea EIP(%esp),%eax	//把eip值所在的栈地址空间进行压栈
+	pushl %eax			//把eip的地址传参给_do_execve，让_do_execve方便访问内核栈中因为中断cpu自动入栈的寄存器（ss,esp,eflags,cs,eip）
 	call _do_execve
 	addl $4,%esp
 	ret

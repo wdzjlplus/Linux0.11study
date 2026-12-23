@@ -157,8 +157,8 @@ static unsigned long change_ldt(unsigned long text_size,unsigned long * page)
 	int i;
 
 	code_limit = text_size+PAGE_SIZE -1;
-	code_limit &= 0xFFFFF000;
-	data_limit = 0x4000000;
+	code_limit &= 0xFFFFF000; //代码长度向上取整
+	data_limit = 0x4000000; //64MB
 	code_base = get_base(current->ldt[1]);
 	data_base = code_base;
 	set_base(current->ldt[1],code_base);
@@ -171,6 +171,7 @@ static unsigned long change_ldt(unsigned long text_size,unsigned long * page)
 	for (i=MAX_ARG_PAGES-1 ; i>=0 ; i--) {
 		data_base -= PAGE_SIZE;
 		if (page[i])
+			//把参数物理页映射到数据段顶部
 			put_page(page[i],data_base);
 	}
 	return data_limit;
@@ -179,6 +180,7 @@ static unsigned long change_ldt(unsigned long text_size,unsigned long * page)
 /*
  * 'do_execve()' executes a new program.
  */
+//程序替换函数
 int do_execve(unsigned long * eip,long tmp,char * filename,
 	char ** argv, char ** envp)
 {
@@ -192,16 +194,19 @@ int do_execve(unsigned long * eip,long tmp,char * filename,
 	int sh_bang = 0;
 	unsigned long p=PAGE_SIZE*MAX_ARG_PAGES-4;
 
+	//eip[1] 是系统调用中断压栈的寄存器cs，理论上应该是用户态调用的，如果不是就是异常
 	if ((0xffff & eip[1]) != 0x000f)
 		panic("execve called from supervisor mode");
 	for (i=0 ; i<MAX_ARG_PAGES ; i++)	/* clear page-table */
-		page[i]=0;
+		page[i]=0;//初始化参数和环境变量的页面指针管理表
+	//获取执行文件inode
 	if (!(inode=namei(filename)))		/* get executables inode */
 		return -ENOENT;
 	argc = count(argv);
 	envc = count(envp);
 	
 restart_interp:
+	//判断合法性begin
 	if (!S_ISREG(inode->i_mode)) {	/* must be regular file */
 		retval = -EACCES;
 		goto exec_error2;
@@ -218,11 +223,15 @@ restart_interp:
 		retval = -ENOEXEC;
 		goto exec_error2;
 	}
+	//判断合法性end
+	//读取文件头部分内容
 	if (!(bh = bread(inode->i_dev,inode->i_zone[0]))) {
 		retval = -EACCES;
 		goto exec_error2;
 	}
+	//解析文件头
 	ex = *((struct exec *) bh->b_data);	/* read exec-header */
+	//脚本文件处理
 	if ((bh->b_data[0] == '#') && (bh->b_data[1] == '!') && (!sh_bang)) {
 		/*
 		 * This section does the #! interpretation.
@@ -296,6 +305,7 @@ restart_interp:
 		goto restart_interp;
 	}
 	brelse(bh);
+	//检测可执行文件是否合法begin
 	if (N_MAGIC(ex) != ZMAGIC || ex.a_trsize || ex.a_drsize ||
 		ex.a_text+ex.a_data+ex.a_bss>0x3000000 ||
 		inode->i_size < ex.a_text+ex.a_data+ex.a_syms+N_TXTOFF(ex)) {
@@ -307,41 +317,51 @@ restart_interp:
 		retval = -ENOEXEC;
 		goto exec_error2;
 	}
+	//检测可执行文件是否合法end
 	if (!sh_bang) {
-		p = copy_strings(envc,envp,page,p,0);
-		p = copy_strings(argc,argv,page,p,0);
+		//拷贝环境变量到进程地址空间，p的含义是进程地址空间的拷贝地址，由高向底生长，所以一开始指向p=PAGE_SIZE*MAX_ARG_PAGES-4;最高的地址空间
+		p = copy_strings(envc,envp,page,p,0); 
+		p = copy_strings(argc,argv,page,p,0); //紧接着拷贝参数
 		if (!p) {
 			retval = -ENOMEM;
 			goto exec_error2;
 		}
 	}
 /* OK, This is the point of no return */
+	//解除进程之前的可执行文件关系
 	if (current->executable)
 		iput(current->executable);
+	//设置好新的inode
 	current->executable = inode;
+	//信号处理函数初始化为空
 	for (i=0 ; i<32 ; i++)
 		current->sigaction[i].sa_handler = NULL;
+	//关闭之前打开过的文件
 	for (i=0 ; i<NR_OPEN ; i++)
 		if ((current->close_on_exec>>i)&1)
 			sys_close(i);
 	current->close_on_exec = 0;
+	//释放旧进程代码段和数据段所占用的所有物理内存
 	free_page_tables(get_base(current->ldt[1]),get_limit(0x0f));
 	free_page_tables(get_base(current->ldt[2]),get_limit(0x17));
 	if (last_task_used_math == current)
 		last_task_used_math = NULL;
 	current->used_math = 0;
-	p += change_ldt(ex.a_text,page)-MAX_ARG_PAGES*PAGE_SIZE;
-	p = (unsigned long) create_tables((char *)p,argc,envc);
+	p += change_ldt(ex.a_text,page)-MAX_ARG_PAGES*PAGE_SIZE; //p（esp） = 环境变量和参数的偏移量
+	//生成新的栈顶指针，注意这些都是线性地址，具体图见附件，《进程地址空间布局》（这个函数干的事情大体可以理解为在构建这张图）
+	p = (unsigned long) create_tables((char *)p,argc,envc); // 压入envp指针，argv指针，argc
 	current->brk = ex.a_bss +
 		(current->end_data = ex.a_data +
 		(current->end_code = ex.a_text));
-	current->start_stack = p & 0xfffff000;
+	current->start_stack = p & 0xfffff000; //4KB取整
 	current->euid = e_uid;
 	current->egid = e_gid;
 	i = ex.a_text+ex.a_data;
 	while (i&0xfff)
 		put_fs_byte(0,(char *) (i++));
+	//用户进程的eip被替换成新进程的eip
 	eip[0] = ex.a_entry;		/* eip, magic happens :-) */
+	//esp
 	eip[3] = p;			/* stack pointer */
 	return 0;
 exec_error2:

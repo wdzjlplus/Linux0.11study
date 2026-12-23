@@ -139,6 +139,7 @@ int sys_exit(int error_code)
 	return do_exit((error_code&0xff)<<8);
 }
 
+//父进程等待回收子进程资源的系统调用
 int sys_waitpid(pid_t pid,unsigned long * stat_addr, int options)
 {
 	int flag, code;
@@ -162,6 +163,7 @@ repeat:
 			if ((*p)->pgrp != -pid)
 				continue;
 		}
+		//遍历找到子进程后进行处理
 		switch ((*p)->state) {
 			case TASK_STOPPED:
 				if (!(options & WUNTRACED))
@@ -181,6 +183,7 @@ repeat:
 				continue;
 		}
 	}
+	//如果子进程是运行状态，父进程就休眠让出时间片等待子进程死亡
 	if (flag) {
 		if (options & WNOHANG)
 			return 0;

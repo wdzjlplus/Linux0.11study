@@ -11,6 +11,7 @@
 
 .globl _page_fault
 
+//缺页中断
 _page_fault:
 	xchgl %eax,(%esp)
 	pushl %ecx
