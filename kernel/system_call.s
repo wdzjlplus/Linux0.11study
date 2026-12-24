@@ -103,6 +103,7 @@ _system_call:
 	jne reschedule
 	cmpl $0,counter(%eax)		# counter
 	je reschedule
+//系统调用返回之后走到这里
 ret_from_sys_call:
 	movl _current,%eax		# task[0] cannot have signals
 	cmpl _task,%eax
@@ -121,6 +122,7 @@ ret_from_sys_call:
 	movl %ebx,signal(%eax)
 	incl %ecx
 	pushl %ecx
+	//处理信号
 	call _do_signal
 	popl %eax
 3:	popl %eax

@@ -157,7 +157,7 @@ void sleep_on(struct task_struct **p)
 		return;
 	if (current == &(init_task.task))
 		panic("task[0] trying to sleep");
-	tmp = *p;
+	tmp = *p; //这里很有意思，并发时链式等待，tmp存了上一个正在等待的进程。所以最后一个进程唤醒时依次把上一个进程置为运行态
 	*p = current;
 	current->state = TASK_UNINTERRUPTIBLE;
 	schedule();

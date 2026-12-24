@@ -202,6 +202,7 @@ void init(void)
 		if (open("/etc/rc",O_RDONLY,0))
 			_exit(1);
 		execve("/bin/sh",argv_rc,envp_rc);
+		//这里/etc/rc会创建update进程用于同步缓冲区的数据到外设上去
 		_exit(2);
 	}
 	if (pid>0)

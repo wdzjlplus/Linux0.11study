@@ -211,15 +211,18 @@ unsigned long put_page(unsigned long page,unsigned long address)
 		printk("Trying to put page %p at %p\n",page,address);
 	if (mem_map[(page-LOW_MEM)>>12] != 1)
 		printk("mem_map disagrees with %p at %p\n",page,address);
+	//通过线性地址拿到页目录项的地址（取最高十位二进制然后*4（每项四字节））
 	page_table = (unsigned long *) ((address>>20) & 0xffc);
-	if ((*page_table)&1)
+	if ((*page_table)&1) //判断页表是否存在
 		page_table = (unsigned long *) (0xfffff000 & *page_table);
 	else {
+		//不存在则写入新页并写入页目录项
 		if (!(tmp=get_free_page()))
 			return 0;
 		*page_table = tmp|7;
 		page_table = (unsigned long *) tmp;
 	}
+	//写入页表项
 	page_table[(address>>12) & 0x3ff] = page | 7;
 /* no need for invalidate */
 	return page;
@@ -376,27 +379,30 @@ void do_no_page(unsigned long error_code,unsigned long address)
 	unsigned long page;
 	int block,i;
 
-	address &= 0xfffff000;
+	address &= 0xfffff000; // 地址向下取整
 	tmp = address - current->start_code;
+	//如果不是可执行文件或者不是数据段，就直接分配
 	if (!current->executable || tmp >= current->end_data) {
 		get_empty_page(address);
 		return;
 	}
+	//判断能否有其它进程能共享页面（应该是current->end_data这块内存是不易变的所以尝试找有没有进程已经加载过这个可执行文件了）
 	if (share_page(tmp))
 		return;
 	if (!(page = get_free_page()))
 		oom();
 /* remember that 1 block is used for header */
-	block = 1 + tmp/BLOCK_SIZE;
+	block = 1 + tmp/BLOCK_SIZE; //可执行文件的头占一块所以+1 （计算逻辑块号）
 	for (i=0 ; i<4 ; block++,i++)
-		nr[i] = bmap(current->executable,block);
-	bread_page(page,current->executable->i_dev,nr);
+		nr[i] = bmap(current->executable,block); //获取物理块号
+	bread_page(page,current->executable->i_dev,nr); //读取数据到内存页中
 	i = tmp + 4096 - current->end_data;
 	tmp = page + 4096;
 	while (i-- > 0) {
 		tmp--;
 		*(char *)tmp = 0;
 	}
+	//建立页表映射
 	if (put_page(page,address))
 		return;
 	free_page(page);

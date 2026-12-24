@@ -90,6 +90,7 @@ static void tell_father(int pid)
 				continue;
 			if (task[i]->pid != pid)
 				continue;
+			//给父进程发送信号，下次调度时父进程会处理信号的
 			task[i]->signal |= (1<<(SIGCHLD-1));
 			return;
 		}

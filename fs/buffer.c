@@ -65,7 +65,7 @@ int sync_dev(int dev)
 	for (i=0 ; i<NR_BUFFERS ; i++,bh++) {
 		if (bh->b_dev != dev)
 			continue;
-		wait_on_buffer(bh);
+		wait_on_buffer(bh); //虽然内核态不会被时钟中断进行调度，但是硬盘的中断仍然可能改变缓冲块的状态，所以还是要考虑竞态
 		if (bh->b_dev == dev && bh->b_dirt)
 			ll_rw_block(WRITE,bh);
 	}

@@ -97,7 +97,7 @@ struct m_inode {
 	unsigned long i_mtime;
 	unsigned char i_gid;
 	unsigned char i_nlinks;
-	unsigned short i_zone[9];
+	unsigned short i_zone[9]; //物理块号
 /* these are in memory also */
 	struct task_struct * i_wait;
 	unsigned long i_atime;
